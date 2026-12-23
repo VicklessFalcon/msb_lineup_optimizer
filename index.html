@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lineup optimizer</title>
+<meta name="claude:search" content="A batting order optimizer for Mario Superstar Baseball in Superstars Off, Superstars On and Big Balla. Pick a mode, a stadium and nine characters, and it finds the order that scores the most runs from real hit, walk, strikeout, baserunning and on-base chemistry rates. Shows runs per game for your order and the best order, chemistry partners, and a grid of each hitter in every slot.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f1fa);--sky:#4fb3e8;--band:light-dark(#4fb3e8,#123a5c);--bandink:light-dark(#0b1726,#e8f1fa);--or:#ff7a1a;--line:light-dark(#d6e4ef,#24405c);--card:light-dark(#f3f8fc,#10243a);--mut:light-dark(#4a6079,#9fb4c9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,5vw,48px)}h2{font-size:24px;margin-bottom:10px}
+.band{background:var(--band);color:var(--bandink);padding:28px 16px 30px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.band .wrap{padding:0}
+.lead{max-width:68ch;margin:10px 0 0;font-size:17px}
+main.wrap{padding-top:26px;padding-bottom:48px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.slots{display:grid;gap:8px;counter-reset:s}
+.slot{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:10px}
+.slot b{font-family:Outfit,sans-serif;font-size:22px;text-align:center;color:var(--mut)}
+select,button{font:inherit;font-size:16px;min-height:44px;border-radius:8px}
+select{width:100%;padding:8px 10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button{border:0;padding:0 18px;cursor:pointer;font-weight:600}
+.go{background:var(--or);color:#1b0d00}
+.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.55;cursor:wait}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:16px}.top label{font-size:14px;color:var(--mut)}
+.note{display:block;color:var(--mut);font-size:14px}
+.err{color:var(--or)}
+.warn{color:var(--or);font-weight:600;min-height:1.5em;margin:8px 0 0}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;margin-bottom:18px}
+.num{background:var(--card);border-radius:10px;padding:12px 14px}
+.num span{display:block;font-size:13px;color:var(--mut)}
+.num strong{font-family:Outfit,sans-serif;font-size:32px;line-height:1.1}
+.num.hi strong{color:var(--or)}
+ol.best{margin:0 0 18px;padding-left:1.6em;font-size:18px;columns:1}
+ol.best li{padding:3px 0;border-bottom:1px solid var(--line)}
+ol.best li em{font-style:normal;color:var(--mut);font-size:14px}
+.status{color:var(--mut);min-height:1.5em}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td.c{color:#10223a;font-variant-numeric:tabular-nums}
+td.me{outline:2px solid var(--ink);outline-offset:-2px;font-weight:700}
+.key{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin:8px 0 0;flex-wrap:wrap}
+.key i{display:inline-block;width:90px;height:12px;border-radius:3px;background:linear-gradient(90deg,#f28c38,#f5d547,#4fae5b)}
+.notes{margin-top:34px;border-top:1px solid var(--line);padding-top:18px;max-width:80ch;color:var(--mut);font-size:15px}
+.notes li{margin:4px 0}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Lineup optimizer</h1>
+<p class="lead">Pick a mode, a stadium and your nine. It works out expected runs per game from each character's real rates, baserunning speed and chemistry with the runners on base, then finds the order that scores the most.</p>
+</div></header>
+<main class="wrap">
+<div class="grid">
+<section>
+<h2>Your lineup</h2>
+<div class="top"><label>Mode<select id="mode"><option value="stars_off">Superstars Off</option><option value="stars_on">Superstars On</option><option value="big_balla">Big Balla</option></select></label>
+<label>Stadium<select id="park"><option value="-1">Any stadium</option><option value="0">Mario Stadium</option><option value="1">Bowser Castle</option><option value="2">Wario Palace</option><option value="3">Yoshi Park</option><option value="4">Peach Garden</option><option value="5">DK Jungle</option></select></label></div>
+<div class="slots" id="slots"></div>
+<p class="warn" id="warn"></p>
+<div class="btns">
+<button class="go" id="opt">Find best order</button>
+<button class="alt" id="ev">Score my order</button>
+<button class="alt" id="preset">Load example team</button>
+</div>
+</section>
+<section>
+<h2>Result</h2>
+<div class="nums">
+<div class="num"><span>Your order, runs/game</span><strong id="nMine">–</strong></div>
+<div class="num hi"><span>Best order, runs/game</span><strong id="nBest">–</strong></div>
+<div class="num"><span>Gain</span><strong id="nGain">–</strong></div>
+<div class="num"><span>From chemistry, best order</span><strong id="nChem">–</strong></div>
+</div>
+<p class="status" id="status">Pick nine characters, then press Find best order (a few seconds).</p>
+<ol class="best" id="best"></ol>
+<button class="alt" id="use" hidden>Use this order</button>
+</section>
+</div>
+<section id="gridSec" hidden style="margin-top:30px">
+<h2>Each hitter in every slot</h2>
+<p style="margin:0 0 8px;color:var(--mut);font-size:15px">Runs per game if that hitter moves to the slot and everyone else keeps the best order. The outlined cell is the best order.</p>
+<div class="scroll"><table id="gt"></table></div>
+<p class="key"><i></i> green = best slot for that hitter, orange = worst (per row)</p>
+</section>
+<ul class="notes" id="notes">
+<li>Data: ranked and tourney games with complete logs, 2023 to December 2026. Superstars Off has 1.7M plate appearances, Superstars On 151,000 and Big Balla 148,000. In Superstars On and Big Balla, only hitters who were superstars count, because about a fifth of Superstars On teams had none.</li>
+<li>Chemistry: when a runner with 90+ chemistry is on base, the hitter's rates change by what really happened for that character, compared with the same player, bases and outs without a chemistry runner. Home runs go up most. Characters with little data are pulled toward the average for the mode.</li>
+<li>Stadium changes each character's hit, home run and walk rates. "Any stadium" is the mix people really play.</li>
+<li>Captains are separate from non-captains, except Bowser, who hits the same either way, and everyone in Big Balla, where nobody can star swing. Red Pianta is split by batting side.</li>
+<li>On-deck hitter (Superstars Off only): pitchers walk Bowser more or less depending on who bats next, and to a smaller degree DK, Petey and the Bros. The walk rates follow what pitchers really did, compared within the same pitcher.</li>
+<li>How far to trust it: tested on games it wasn't built from. In Superstars Off, orders it rated higher really did score more, at about 70% of the predicted size. The chemistry gain alone came in at about 60% of what's shown. Superstars On and Big Balla have too few games to prove the batting-order part either way.</li>
+<li>Gaps under about 0.03 runs are inside the model's error, so pick whichever order you like.</li>
+<li>Not modelled: star sharing between hitters and who is pitching. Runs are for a full 9 innings and scaled to match real scoring.</li>
+<li>Fan-made and free. Game data comes from the Project Rio community's public stats database; no player names are stored on this page. Not affiliated with Nintendo or Project Rio. <a href="https://github.com/VicklessFalcon/msb_lineup_optimizer">Source on GitHub</a>.</li>
+</ul>
+</main>
+<script>
+{
+const nice = l => l.replace(/Bro\(H\)/,'Hammer Bro').replace(/Bro\(B\)/,'Boomerang Bro').replace(/Bro\(F\)/,'Fire Bro').replace(/\((B|G|R|Y|Gy|Bk|P)\)/,' ($1)').replace('(capt)','(captain)');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const EX = { stars_off: ['Toadsworth','DK','Birdo (capt)','Bro(H)','Wario','King Boo','Diddy','Toadette','Yoshi'],
+  stars_on: ['Luigi','Magikoopa','Bowser','Mario (capt)','King Boo','Petey','Boo','Yoshi','Toadette'],
+  big_balla: ['Luigi','DK','Bowser','Birdo','Petey','Magikoopa','Wario','Waluigi','Yoshi'] };
+const $ = id => document.getElementById(id), store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
+let labels = [], partners = {}, lastBest = null, busy = false, job = 0;
+const w = new Worker('worker.js?v=20261222'), mode = () => $('mode').value, park = () => +$('park').value, key = () => mode() === 'stars_off' ? 'so-lineup' : 'lineup-' + mode();
+const sel = () => [...document.querySelectorAll('.slot select')].map(s => s.value);
+const save = () => store(key(), sel());
+const plain = x => x.replace(' (capt)','').replace(/ (lefty|righty)$/,'');
+const family = x => plain(x).replace(/\(.*\)$/,'');
+function build(init){
+  $('slots').innerHTML = init.map((v,i) => `<label class="slot"><b>${i+1}</b><select id="s${i}" aria-label="Slot ${i+1}"><option value="">Choose…</option>${labels.map(l => `<option value="${esc(l)}"${l===v?' selected':''}>${esc(nice(l))}</option>`).join('')}</select></label>`).join('');
+  document.querySelectorAll('.slot select').forEach(s => s.addEventListener('change', () => { save(); stale(); check(); }));
+  check();
+}
+function stale(){ lastBest = null; job++; ['nMine','nBest','nGain','nChem'].forEach(i => $(i).textContent = '–'); $('best').innerHTML = ''; $('use').hidden = true; $('gridSec').hidden = true; $('status').textContent = 'Press Find best order (a few seconds).'; setBusy(!labels.length); }
+function check(){
+  const v = sel().filter(Boolean), fam = v.map(family), caps = v.filter(x => x.includes('(capt)')).length; let m = '';
+  if (new Set(fam).size < fam.length) m = 'Same character twice. Drafts have no duplicates.';
+  else if (caps > 1) m = 'More than one captain picked.';
+  else if (v.length === 9 && !caps && mode() !== 'big_balla') m = 'No captain picked. Fine for testing, but every real team has one.';
+  $('warn').textContent = m; return v.length === 9;
+}
+function open(){ labels = []; stale(); $('status').textContent = 'Loading the numbers…'; w.postMessage({ id: job, kind: 'labels', mode: mode() }); }
+const ask = (kind, text) => { if (busy) return; if (!check()) { $('status').textContent = 'Pick all nine slots first.'; return; } setBusy(true); $('status').textContent = text; w.postMessage({ id: ++job, kind, mode: mode(), park: park(), lineup: sel() }); };
+function setBusy(b){ busy = b; ['opt','ev','preset','use'].forEach(i => $(i).disabled = b); }
+w.onmessage = e => {
+  const d = e.data;
+  if (d.id !== job) return;
+  if (d.kind === 'status') { $('status').textContent = d.text; return; }
+  if (d.kind === 'error') { $('status').textContent = d.text; setBusy(false); return; }
+  if (d.kind === 'labels') { partners = d.partners; labels = Object.keys(partners).sort((a, b) => nice(a).localeCompare(nice(b)));
+    const s = store(key()); build((Array.isArray(s) && s.length === 9 ? s : EX[mode()]).map(l => labels.includes(l) ? l : '')); setBusy(false); $('status').textContent = 'Press Find best order (a few seconds).'; return; }
+  if (d.kind === 'eval') { $('nMine').textContent = d.mine.runs.toFixed(2); $('status').textContent = `Expected runs per 9 innings for this order. Chemistry is worth ${d.mine.chem.toFixed(2)} of them.`; setBusy(false); return; }
+  if (d.kind === 'done') {
+    setBusy(false); lastBest = d.order;
+    $('nMine').textContent = d.mine.runs.toFixed(2); $('nBest').textContent = d.best.runs.toFixed(2);
+    const g = d.best.runs - d.mine.runs; $('nGain').textContent = (g >= 0 ? '+' : '') + g.toFixed(2); $('nChem').textContent = '+' + Math.max(0, d.best.chem).toFixed(2);
+    $('status').textContent = `Checked ${d.evaluated} orders. ${g < 0.03 ? 'Your order is already about as good as it gets.' : ''}`;
+    $('best').innerHTML = d.order.map((x, i) => { const c = d.order.filter(y => partners[x].includes(y));
+      return `<li>${esc(nice(x))}${c.length && d.best.share[i] >= .01 ? `<span class="note">Chemistry on base in ${Math.round(d.best.share[i] * 100)}% of PAs (${esc(c.map(nice).join(', '))})</span>` : ''}</li>`; }).join('');
+    $('use').hidden = false;
+    const all = d.grid.flat(); const lo = Math.min(...all), hi = Math.max(...all);
+    const col = (v, a, b) => { const t = b > a ? (v - a) / (b - a) : .5; const c1 = t < .5 ? [242,140,56] : [245,213,71], c2 = t < .5 ? [245,213,71] : [79,174,91]; const u = t < .5 ? t*2 : (t-.5)*2; return `rgb(${c1.map((c,i)=>Math.round(c+(c2[i]-c)*u)).join(',')})`; };
+    $('gt').innerHTML = `<thead><tr><th>Hitter</th>${[...Array(9).keys()].map(i=>`<th>${i+1}</th>`).join('')}</tr></thead><tbody>` +
+      d.order.map((h, r) => { const row = d.grid[r]; const a = Math.min(...row), b = Math.max(...row);
+        return `<tr><td>${esc(nice(h))}</td>${row.map((v, s) => `<td class="c${s===r?' me':''}" style="background:${col(v,a,b)}">${v.toFixed(2)}</td>`).join('')}</tr>`; }).join('') + '</tbody>';
+    $('gridSec').hidden = false;
+  }
+};
+$('opt').addEventListener('click', () => ask('opt', 'Starting…'));
+$('ev').addEventListener('click', () => ask('eval', 'Scoring…'));
+$('preset').addEventListener('click', () => { build(EX[mode()].map(l => labels.includes(l) ? l : '')); save(); stale(); });
+$('use').addEventListener('click', () => { if (lastBest) { build(lastBest); save(); $('nMine').textContent = $('nBest').textContent; $('nGain').textContent = '+0.00'; } });
+$('mode').addEventListener('change', () => { store('lineup-mode', mode()); open(); });
+$('park').addEventListener('change', () => { store('lineup-park', park()); stale(); });
+{ const m = store('lineup-mode'), p = store('lineup-park'); if (EX[m]) $('mode').value = m; if (p !== null && p >= -1 && p <= 5) $('park').value = p; }
+open();
+}
+</script>
+</body>
+</html>
