@@ -101,9 +101,10 @@ td.me{outline:2px solid var(--ink);outline-offset:-2px;font-weight:700}
 <li>Stadium changes each character's hit, home run and walk rates. "Any stadium" is the mix people really play.</li>
 <li>Captains are separate from non-captains, except Bowser, who hits the same either way, and everyone in Big Balla, where nobody can star swing. Red Pianta is split by batting side.</li>
 <li>On-deck hitter (Superstars Off only): pitchers walk Bowser more or less depending on who bats next, and to a smaller degree DK, Petey and the Bros. The walk rates follow what pitchers really did, compared within the same pitcher.</li>
+<li>Star sharing (Superstars Off only): the team starts with the stars its captain usually brings. Each hitter then spends and earns them at his own rate, and hits differently when the team has 0, 1, 2 to 3, or 4 to 5 stars.</li>
 <li>How far to trust it: tested on games it wasn't built from. In Superstars Off, orders it rated higher really did score more, at about 70% of the predicted size. The chemistry gain alone came in at about 60% of what's shown. Superstars On and Big Balla have too few games to prove the batting-order part either way.</li>
 <li>Gaps under about 0.03 runs are inside the model's error, so pick whichever order you like.</li>
-<li>Not modelled: star sharing between hitters and who is pitching. Runs are for a full 9 innings and scaled to match real scoring.</li>
+<li>Not modelled: who is pitching, and star sharing in Superstars On. Hitters did not reliably do better or worse in a certain lineup spot once the player using them was held the same, so spots have no bonus of their own. Runs are for a full 9 innings and scaled to match real scoring.</li>
 <li>Fan-made and free. Game data comes from the Project Rio community's public stats database; no player names are stored on this page. Not affiliated with Nintendo or Project Rio. <a href="https://github.com/VicklessFalcon/msb_lineup_optimizer">Source on GitHub</a>.</li>
 </ul>
 </main>
@@ -116,7 +117,7 @@ const EX = { stars_off: ['Toadsworth','DK','Birdo (capt)','Bro(H)','Wario','King
   big_balla: ['Luigi','DK','Bowser','Birdo','Petey','Magikoopa','Wario','Waluigi','Yoshi'] };
 const $ = id => document.getElementById(id), store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
 let labels = [], partners = {}, lastBest = null, busy = false, job = 0;
-const w = new Worker('worker.js?v=20261222'), mode = () => $('mode').value, park = () => +$('park').value, key = () => mode() === 'stars_off' ? 'so-lineup' : 'lineup-' + mode();
+const w = new Worker('worker.js?v=20261223'), mode = () => $('mode').value, park = () => +$('park').value, key = () => mode() === 'stars_off' ? 'so-lineup' : 'lineup-' + mode();
 const sel = () => [...document.querySelectorAll('.slot select')].map(s => s.value);
 const save = () => store(key(), sel());
 const plain = x => x.replace(' (capt)','').replace(/ (lefty|righty)$/,'');
